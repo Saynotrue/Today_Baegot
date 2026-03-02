@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>배곧 플래너</title>
+  <link rel="stylesheet" href="/stylesheets/style.css" />
+  <script src="/scripts.js" defer></script>
+  <link rel="shortcut icon" href="favicon.ico">
+  <!-- PWA 관련 설정 추가 -->
+  <link rel="manifest" href="/manifest.json">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="배곧 플래너">
+  <link rel="manifest" href="/manifest.json">
+  <link id="appIcon" rel="apple-touch-icon" href="/icons/icon-192.png">
+
+  <script>
+    window.onload = function () {
+      setAppIcons();
+    };
+
+    function setAppIcons() {
+      const darkMode = window.matchMedia("(prefers-color-scheme: dark)").matches;
+      const iconHref = darkMode ? "/icons/icon-192-dark.png" : "/icons/icon-192.png";
+      document.getElementById("appIcon").href = iconHref;
+    }
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/service-worker.js")
+        .then(reg => console.log("Service Worker registered:", reg))
+        .catch(err => console.error("Service Worker registration failed:", err));
+    }
+  </script>
+</head>
+
+<body class="selection-page">
+  <ul id="navbar">
+    <li>
+      <a class="main" href="/">시간표</a>
+    </li>
+    <li>
+      <a class="main" href="/meals">급식</a>
+    </li>
+    <% if (user) { %>
+      <li style="float:right">
+        <a class="active" href="/logout">로그아웃</a>
+      </li>
+      <% } else { %>
+        <li style="float:right">
+          <a class="active" href="/login">로그인</a>
+        </li>
+        <% } %>
+          <li style="float:right">
+            <a class="active" href="/upload">업로드</a>
+          </li>
+  </ul>
+
+  <div class="selection-container">
+    <h1><span id="redirect" style="cursor: pointer; color: black; text-decoration: none;">배곧고</span> 시간표</h1>
+
+    <select id="classSelect" onchange="window.location.href='/?class=' + this.value">
+      <option value="">반 선택</option>
+      <% 
+        // 학년과 반 번호를 기준으로 정렬
+        classes.sort((a, b) => {
+          const [gradeA, classA] = a.split('-').map(num => parseInt(num, 10));
+          const [gradeB, classB] = b.split('-').map(num => parseInt(num, 10));
+    
+          if (gradeA !== gradeB) {
+            return gradeA - gradeB; // 학년이 다르면 학년 기준 정렬
+          }
+          return classA - classB; // 학년이 같으면 반 기준 정렬
+        });
+    
+        // 정렬된 목록 출력
+        classes.forEach(classItem => { 
+      %>
+        <option value="<%= classItem %>" <%= selectedClass === classItem ? 'selected' : '' %>><%= classItem %></option>
+      <% }) %>
+    </select>    
+    <div>
+      <label class="switch">
+        <input type="checkbox" id="toggleTimetable">
+        <span class="slider round"></span>
+      </label>
+      <span>개인 시간표</span>
+    </div>
+  </div>
+
+  <% if (!selectedClass) { %>
+    <p class="centered-message">반을<br>선택해주세요.</p>
+    <% } else if (timetable.length> 0) { %>
+      <table border="1" id="timetable">
+        <thead>
+          <tr>
+            <th>교시</th>
+            <% Object.keys(timetable[0].days).forEach(dayKey=> { %>
+              <th
+                class="<%= selectedClass.startsWith('1') ? 'year1' : selectedClass.startsWith('2') ? 'year2' : 'year3' %>">
+                <%= dayKey.charAt(0).toUpperCase() + dayKey.slice(1) %>
+              </th>
+              <% }) %>
+          </tr>
+        </thead>
+        <tbody>
+          <% for (let i=0; i < 7; i++) { %>
+            <tr>
+              <td>
+                <%= i + 1 %>교시
+              </td>
+              <% Object.keys(timetable[0].days).forEach(dayKey=> { %>
+                <td
+                  class="<%= timetable[0].days[dayKey][i] && timetable[0].days[dayKey][i].homework ? 'homework' : '' %> 
+                         <%= timetable[0].days[dayKey][i] && timetable[0].days[dayKey][i].changed ? 'changed-class' : '' %>">
+                  <% if (timetable[0].days[dayKey][i]) { %>
+                    <% let period=timetable[0].days[dayKey][i]; %>
+                      <% if (period.homework) { %>
+                        <a href="/homework/<%= period.subject %>"
+                          onclick="return checkFileExistence('<%= period.subject %>')">
+                          <%= period.subject %>
+                        </a>
+                        <% } else { %>
+                          <%= period.subject %>
+                            <% } %>
+                              <% } %>
+                </td>
+                <% }) %>
+            </tr>
+            <% } %>
+        </tbody>
+      </table>
+      <% } else { %>
+        <p>선택된 반의 시간표가 없습니다.</p>
+        <% } %>
+
+          <script>
+            async function checkFileExistence(subject) {
+              try {
+                const response = await fetch(`/homework/${subject}`);
+                if (response.status === 404) {
+                  alert('수행평가 안내지가 없습니다.');
+                  window.location.href = '/upload';
+                  return false;
+                }
+                return true;
+              } catch (err) {
+                console.error('Error:', err);
+                return false;
+              }
+            }
+
+            document.getElementById('redirect').addEventListener('click', function (event) {
+              window.open('http://baegot.hs.kr/', '_blank'); // 새 탭에서 열기
+              event.stopPropagation(); // 다른 요소 클릭 이벤트 방지
+            });
+
+            document.addEventListener("DOMContentLoaded", function () {
+              const toggleTimetable = document.getElementById("toggleTimetable");
+              const timetableTable = document.getElementById("timetable");
+              let originalTimetable = timetableTable.innerHTML;
+
+              toggleTimetable.addEventListener("change", function () {
+                if (toggleTimetable.checked) {
+                  timetableTable.innerHTML = `
+         <thead>
+  <tr>
+    <th>교시</th>
+    <% if (customTimetable && customTimetable.length > 0) { %>
+      <% Object.keys(customTimetable[0].days).forEach(dayKey => { %>
+        <th class="<%= selectedClass.startsWith('1') ? 'year1' : selectedClass.startsWith('2') ? 'year2' : 'year3' %>">
+          <%= dayKey.charAt(0).toUpperCase() + dayKey.slice(1) %>
+        </th>
+      <% }) %>
+    <% } %>
+  </tr>
+</thead>
+
+          <tbody>
+  <% if (customTimetable && customTimetable.length > 0) { %>
+    <% for (let i = 0; i < 7; i++) { %>
+      <tr>
+        <td><%= i + 1 %>교시</td>
+        <% Object.keys(customTimetable[0].days).forEach(dayKey => { %>
+          <td class="<%= customTimetable[0].days[dayKey][i] && customTimetable[0].days[dayKey][i].homework ? 'homework' : '' %> 
+                     <%= customTimetable[0].days[dayKey][i] && customTimetable[0].days[dayKey][i].changed ? 'changed-class' : '' %>">
+            <% if (customTimetable[0].days[dayKey][i]) { 
+                let period = customTimetable[0].days[dayKey][i]; 
+                if (period.homework) { %>
+                  <a href="/homework/<%= period.subject %>" onclick="return checkFileExistence('<%= period.subject %>')">
+                    <%= period.subject %>
+                  </a>
+                <% } else { %>
+                  <%= period.subject %>
+                <% } 
+              } %>
+          </td>
+        <% }) %>
+      </tr>
+    <% } %>
+  <% } else { %>
+  <p class="centered-message">개인 시간표가 없습니다.</p>
+<% } %>
+</tbody>
+
+        `;
+                } else {
+                  timetableTable.innerHTML = originalTimetable;
+                }
+              });
+            });
+          </script>
+</body>
+
+</html>

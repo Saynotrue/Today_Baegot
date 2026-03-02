@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>업로드 폼</title>
+  <link rel="stylesheet" href="/stylesheets/upload.css" />
+  <link rel="shotcut icon" href="favicon.ico">
+  <!-- PWA 관련 설정 추가 -->
+  <link rel="manifest" href="/manifest.json">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="배곧 플래너">
+  <link rel="manifest" href="/manifest.json">
+  <link id="appIcon" rel="apple-touch-icon" href="/icons/icon-192.png">
+
+  <script>
+    window.onload = function () {
+      setAppIcons();
+    };
+
+    function setAppIcons() {
+      const darkMode = window.matchMedia("(prefers-color-scheme: dark)").matches;
+      const iconHref = darkMode ? "/icons/icon-192-dark.png" : "/icons/icon-192.png";
+      document.getElementById("appIcon").href = iconHref;
+    }
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/service-worker.js")
+        .then(reg => console.log("Service Worker registered:", reg))
+        .catch(err => console.error("Service Worker registration failed:", err));
+    }
+  </script>
+</head>
+
+<body>
+  <div class="form-container">
+    <h1>수행평가 안내지 업로드</h1>
+    <form action="/upload" method="POST" enctype="multipart/form-data"> <!-- enctype 추가 -->
+      <!-- 교과목명 입력 -->
+      <div class="form-group">
+        <input type="text" id="subject" name="subject" placeholder=" " required>
+        <label for="subject">교과목명</label>
+      </div>
+
+      <!-- 파일 선택 -->
+      <div class="form-group">
+        <input type="file" id="file" name="file" accept=".png, .jpg, .jpeg" required>
+        <label for="file">수행평가 안내지 (PNG, JPG)</label>
+      </div>
+
+      <button type="submit" class="submit-btn">업로드</button>
+    </form>
+  </div>
+</body>
+
+</html>
